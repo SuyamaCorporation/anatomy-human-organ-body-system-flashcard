@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>解剖学 人体器官フラッシュカード</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex flex-col items-center p-4">
+<h1 class="text-2xl font-bold text-center mt-4 mb-2">解剖学 人体器官フラッシュカード</h1>
+<p class="text-gray-400 text-center text-sm mb-4">人体の器官と機能を体系別に学ぼう</p>
+
+<div class="max-w-md w-full">
+  <div class="flex flex-wrap gap-2 mb-4 justify-center">
+    <select id="systemFilter" class="bg-gray-700 text-white rounded-lg px-3 py-2 text-sm" aria-label="体器系フィルター">
+      <option value="all">全体器系</option>
+      <option value="circulatory">循環器系</option>
+      <option value="respiratory">呼吸器系</option>
+      <option value="digestive">消化器系</option>
+      <option value="nervous">神経系</option>
+      <option value="musculoskeletal">筋骨格系</option>
+      <option value="endocrine">内分泌系</option>
+    </select>
+    <button id="shuffleBtn" class="bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-sm" aria-label="シャッフル">シャッフル</button>
+  </div>
+
+  <div class="text-center text-xs text-gray-500 mb-2">
+    <span id="cardNum">1</span> / <span id="cardTotal">-</span>
+  </div>
+
+  <!-- Flashcard -->
+  <div id="card" class="bg-gray-800 border border-gray-700 rounded-2xl p-6 mb-4 cursor-pointer select-none min-h-48 flex flex-col items-center justify-center text-center transition hover:border-blue-700" style="min-height:200px" role="button" tabindex="0" aria-label="カードをクリックして裏面を表示">
+    <div id="cardSystem" class="text-xs text-blue-400 font-bold uppercase tracking-wider mb-3"></div>
+    <div id="cardEmoji" class="text-5xl mb-3"></div>
+    <div id="cardFront" class="text-2xl font-bold"></div>
+    <div id="cardBack" class="hidden text-left w-full">
+      <div class="text-sm text-gray-300 leading-relaxed mb-3" id="cardDesc"></div>
+      <div class="text-xs space-y-1">
+        <div><span class="text-yellow-400">位置: </span><span id="cardLocation"></span></div>
+        <div><span class="text-green-400">主な機能: </span><span id="cardFunction"></span></div>
+        <div id="cardFactWrap"><span class="text-purple-400">豆知識: </span><span id="cardFact"></span></div>
+      </div>
+    </div>
+    <div id="tapHint" class="text-xs text-gray-600 mt-4">タップして詳細を見る</div>
+  </div>
+
+  <div class="flex gap-3 justify-center mb-3">
+    <button id="prevBtn" class="bg-gray-700 hover:bg-gray-600 px-5 py-2 rounded-lg" aria-label="前のカード">← 前</button>
+    <button id="flipBtn" class="bg-blue-700 hover:bg-blue-600 px-5 py-2 rounded-lg" aria-label="カードを裏返す">裏返す</button>
+    <button id="nextBtn" class="bg-gray-700 hover:bg-gray-600 px-5 py-2 rounded-lg" aria-label="次のカード">次 →</button>
+  </div>
+
+  <div class="text-center">
+    <div class="w-full bg-gray-700 rounded-full h-1.5">
+      <div id="progress" class="bg-blue-500 h-1.5 rounded-full transition-all" style="width:0%"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const cards = [
+  { system:'circulatory', emoji:'❤️', name:'心臓', desc:'全身に血液を循環させるポンプ臓器。4つの部屋（右心房・右心室・左心房・左心室）から成る。', location:'胸腔中央やや左', func:'血液循環、酸素・栄養の全身への供給', fact:'成人の心臓は1日約10万回拍動し、生涯で約30億回以上鼓動する' },
+  { system:'circulatory', emoji:'🔴', name:'血管', desc:'全身に張り巡らされた血液の通り道。動脈・静脈・毛細血管の3種類がある。', location:'全身', func:'血液の輸送、ガス交換', fact:'全身の血管を繋ぐと約10万km。地球2周半以上の長さ' },
+  { system:'respiratory', emoji:'🫁', name:'肺', desc:'酸素を血液に取り込み、二酸化炭素を排出するガス交換器官。左右1対。', location:'胸腔左右', func:'ガス交換（O₂取込み・CO₂排出）', fact:'肺胞の表面積を広げると約70㎡（テニスコート半面）にもなる' },
+  { system:'respiratory', emoji:'🎙️', name:'気管・気管支', desc:'空気を肺に導く気道。気管が左右の主気管支に分かれ、さらに細かく枝分かれする。', location:'首から胸部', func:'空気の通路、異物のフィルタリング', fact:'気管の内径は約2cm。気管支は肺内で23回も枝分かれする' },
+  { system:'digestive', emoji:'🫄', name:'胃', desc:'食物を受け取り、胃酸と消化酵素で化学的に分解する袋状の臓器。', location:'腹腔上部左寄り', func:'食物の貯留・化学的消化・殺菌', fact:'胃酸（塩酸）はpH1〜2の強酸。胃の粘膜は毎日新陳代謝する' },
+  { system:'digestive', emoji:'🟤', name:'肝臓', desc:'解毒・代謝・胆汁産生・タンパク合成など500以上の機能を持つ最大の臓器。', location:'腹腔右上部', func:'解毒、代謝、胆汁産生、タンパク合成', fact:'再生能力が高く、70%を切除しても元に戻る「再生の臓器」' },
+  { system:'digestive', emoji:'🔵', name:'小腸', desc:'栄養素の消化・吸収が主に行われる約6〜7mの長い管。', location:'腹腔中央', func:'消化・栄養吸収', fact:'内壁の絨毛と微絨毛により吸収面積は約200㎡にも及ぶ' },
+  { system:'nervous', emoji:'🧠', name:'脳', desc:'思考・感情・記憶・運動制御など全身の司令塔。約860億個のニューロンを持つ。', location:'頭蓋骨内', func:'思考・感情・記憶・身体制御', fact:'脳は体重の約2%だが消費エネルギーは約20%。最も効率的な臓器の一つ' },
+  { system:'nervous', emoji:'🦴', name:'脊髄', desc:'脳と末梢神経をつなぐ神経の幹線。反射弓も担当する。', location:'脊椎管内', func:'脳と末梢の信号中継、反射', fact:'脊髄の太さは小指程度だが、全身からの信号をリアルタイム処理' },
+  { system:'musculoskeletal', emoji:'💪', name:'骨格筋', desc:'骨に付着し自分の意志で動かせる随意筋。全身に約600個以上存在する。', location:'全身', func:'随意運動、姿勢維持、熱産生', fact:'体重の約40%が骨格筋。最も大きい筋肉は大臀筋（お尻）' },
+  { system:'musculoskeletal', emoji:'🦴', name:'骨', desc:'身体を支える硬い構造物。206個の骨から骨格を形成し、赤血球の産生も担う。', location:'全身', func:'支持・保護・運動・造血・ミネラル貯蔵', fact:'成人の骨は206個。赤ちゃんは約300個あり、成長とともに癒合する' },
+  { system:'endocrine', emoji:'🦋', name:'甲状腺', desc:'首の前部にある蝶形の腺。全身の代謝を調節するホルモンを分泌する。', location:'首前部', func:'基礎代謝調節、成長促進', fact:'甲状腺ホルモンが過剰だと代謝亢進（バセドウ病）、不足すると低下症を引き起こす' },
+  { system:'endocrine', emoji:'🫘', name:'膵臓', desc:'消化酵素の分泌（外分泌）とインスリン・グルカゴンの分泌（内分泌）を担う。', location:'腹腔後部', func:'血糖調節、消化酵素分泌', fact:'インスリンを産生するランゲルハンス島は膵臓全体のわずか1〜2%' },
+  { system:'circulatory', emoji:'💜', name:'脾臓', desc:'不要になった赤血球の破壊と免疫機能を担う臓器。', location:'腹腔左上部', func:'古い赤血球の破壊、免疫機能', fact:'脾臓は「血液の墓場」とも呼ばれ、1日約2000億個の赤血球を処理する' },
+  { system:'digestive', emoji:'🟡', name:'胆嚢', desc:'肝臓が産生した胆汁を貯留・濃縮し、食事時に十二指腸に放出する。', location:'肝臓下部', func:'胆汁の貯留・濃縮・放出', fact:'胆石の原因の多くはコレステロールの結晶化。無症状のまま発見されることも多い' },
+  { system:'nervous', emoji:'👁️', name:'目（眼球）', desc:'光を感知して視覚情報を脳に伝える感覚器官。網膜の視細胞が光を電気信号に変換。', location:'眼窩内', func:'視覚情報の取得・脳への伝達', fact:'網膜の錐体細胞は700万個、杆体細胞は1億2千万個。人間の目は約1000万色を識別できる' },
+];
+
+let filtered = [...cards], current = 0, flipped = false;
+
+function getFiltered() {
+  const sys = document.getElementById('systemFilter').value;
+  return sys === 'all' ? [...cards] : cards.filter(c => c.system === sys);
+}
+
+function showCard(flip) {
+  flipped = flip;
+  const card = filtered[current];
+  document.getElementById('cardNum').textContent = current + 1;
+  document.getElementById('cardTotal').textContent = filtered.length;
+  document.getElementById('cardSystem').textContent = {
+    circulatory:'循環器系', respiratory:'呼吸器系', digestive:'消化器系',
+    nervous:'神経系', musculoskeletal:'筋骨格系', endocrine:'内分泌系'
+  }[card.system] || card.system;
+  document.getElementById('cardEmoji').textContent = flip ? '' : card.emoji;
+  document.getElementById('cardFront').textContent = flip ? '' : card.name;
+  document.getElementById('cardDesc').textContent = card.desc;
+  document.getElementById('cardLocation').textContent = card.location;
+  document.getElementById('cardFunction').textContent = card.func;
+  document.getElementById('cardFact').textContent = card.fact;
+  document.getElementById('cardBack').classList.toggle('hidden', !flip);
+  document.getElementById('cardFront').classList.toggle('hidden', flip);
+  document.getElementById('cardEmoji').classList.toggle('hidden', flip);
+  document.getElementById('tapHint').classList.toggle('hidden', flip);
+  document.getElementById('progress').style.width = ((current+1)/filtered.length*100) + '%';
+}
+
+document.getElementById('card').addEventListener('click', () => showCard(!flipped));
+document.getElementById('card').addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' ') showCard(!flipped); });
+document.getElementById('flipBtn').addEventListener('click', () => showCard(!flipped));
+document.getElementById('nextBtn').addEventListener('click', () => { current=(current+1)%filtered.length; showCard(false); });
+document.getElementById('prevBtn').addEventListener('click', () => { current=(current-1+filtered.length)%filtered.length; showCard(false); });
+document.getElementById('shuffleBtn').addEventListener('click', () => { filtered=filtered.sort(()=>Math.random()-.5); current=0; showCard(false); });
+document.getElementById('systemFilter').addEventListener('change', () => { filtered=getFiltered(); current=0; showCard(false); });
+
+showCard(false);
+</script>
+</body>
+</html>
